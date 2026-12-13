@@ -4,19 +4,19 @@ import logging
 
 
 def test_raw_user_inputs_not_logged(client, caplog):
-    secret_message = "SECRET_OTP_998877_DO_NOT_LOG"
-    secret_url = "https://example.com/reset?token=TOP_SECRET_TOKEN_XYZ"
+    sample_message = "Sample private message text 998877"
+    sample_url = "https://example.com/reset?session=samplevalue123"
 
     with caplog.at_level(logging.INFO, logger="payrakshak.api"):
-        r1 = client.post("/api/analyze/message", json={"text": secret_message})
-        r2 = client.post("/api/analyze/url", json={"url": secret_url})
+        r1 = client.post("/api/analyze/message", json={"text": sample_message})
+        r2 = client.post("/api/analyze/url", json={"url": sample_url})
 
     assert r1.status_code == 200
     assert r2.status_code == 200
 
     combined_logs = "\n".join(rec.getMessage() for rec in caplog.records)
-    assert secret_message not in combined_logs
-    assert "TOP_SECRET_TOKEN_XYZ" not in combined_logs
+    assert sample_message not in combined_logs
+    assert "samplevalue123" not in combined_logs
     assert "/api/analyze/message" in combined_logs
     assert "/api/analyze/url" in combined_logs
 
