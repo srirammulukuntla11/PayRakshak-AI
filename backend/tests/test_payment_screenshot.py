@@ -220,7 +220,7 @@ def test_payment_screenshot_real_ocr_engine_end_to_end(client):
     assert resp.status_code == 200
     data = resp.json()
     assert data["status"] == "completed"
-    assert data["metadata"]["ocr_engine"] in {"rapidocr-onnxruntime", "tesseract"}
+    assert data["metadata"]["ocr_engine"] in {"rapidocr", "rapidocr-onnxruntime", "tesseract"}
     assert "1250" in data["metadata"]["extracted_text"]
     assert data["metadata"]["extracted_fields"]["detected_amounts"] == [1250.0]
     assert data["risk_level"] == "low"

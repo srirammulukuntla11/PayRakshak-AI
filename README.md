@@ -44,9 +44,9 @@ PayRakshak AI is a web-based, explainable digital-fraud risk assessment platform
 ## Technology Stack
 
 - **Frontend:** React 19, Vite 6, Tailwind CSS v4, React Router v7, Lucide Icons
-- **Backend:** Python 3.11+, FastAPI, Pydantic v2, pydantic-settings, SlowAPI, Pillow, OpenCV (`<5.0.0`), ONNX Runtime (`CPUExecutionProvider`), NumPy
+- **Backend:** Python 3.11+ (Render pinned to `3.12.8`), FastAPI, Pydantic v2, pydantic-settings, SlowAPI, Pillow, `opencv-python-headless` (`<5.0.0`), ONNX Runtime (`CPUExecutionProvider`), NumPy
 - **Deepfake Model:** `buildborderless/CommunityForensics-DeepfakeDet-ViT` (`onnx/model.onnx`, MIT License) + OpenCV Haar face detection
-- **OCR Engines Supported:** Tesseract (`pytesseract` + system `tesseract` binary) or `rapidocr-onnxruntime`
+- **OCR Engines Supported:** Tesseract (`pytesseract` + system `tesseract` binary) or `rapidocr` (ONNX Runtime)
 - **Testing & Linting:** `pytest` + `httpx` (backend), ESLint + Vite production build (frontend)
 - **Database:** None in MVP (stateless processing; raw submissions are not persisted)
 
@@ -95,7 +95,7 @@ PayRakshak-AI/
 - **Python:** 3.11 or newer (verified with Python 3.13.2)
 - **Node.js & npm:** Node.js 18+ and npm (verified with Node v24.11.0 / npm 11.6.1)
 - **OCR Support (for live screenshot text extraction):**
-  - Either install the system **Tesseract OCR** binary (`tesseract` on `PATH` or set `TESSERACT_CMD`), **or** install `rapidocr-onnxruntime` from `backend/requirements.txt`.
+  - Either install the system **Tesseract OCR** binary (`tesseract` on `PATH` or set `TESSERACT_CMD`), **or** install `rapidocr` from `backend/requirements.txt`.
   - If neither OCR engine is available, `/api/analyze/payment-screenshot` returns an honest HTTP `503` `unavailable` response instead of fabricating OCR results.
 
 ---
@@ -218,7 +218,7 @@ npm run build
 ## Deployment (Vercel + Render)
 
 1. **Backend on Render:**
-   - Use the included `render.yaml` (or create a Python Web Service with root directory `backend`, build command `pip install -r requirements.txt`, start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
+   - Use the included `render.yaml` (Python `3.12.8`, root directory `backend`, build command `pip install --upgrade pip && pip install -r requirements.txt && python -m scripts.prefetch_media_model`, start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`).
    - Set `APP_ENV=production` and `FRONTEND_ORIGIN=https://<your-vercel-domain>`.
 2. **Frontend on Vercel:**
    - Import the repository with root directory `frontend` (`frontend/vercel.json` handles SPA routing).

@@ -54,16 +54,24 @@ def _pytesseract_installed() -> bool:
 
 def _rapidocr_installed() -> bool:
     try:
-        from rapidocr_onnxruntime import RapidOCR  # noqa: F401
+        from rapidocr import RapidOCR  # noqa: F401
         return True
     except ImportError:
-        return False
+        try:
+            from rapidocr_onnxruntime import RapidOCR  # noqa: F401
+            return True
+        except ImportError:
+            return False
 
 
 @lru_cache(maxsize=1)
 def _get_rapidocr_instance():
-    from rapidocr_onnxruntime import RapidOCR
-    return RapidOCR()
+    try:
+        from rapidocr import RapidOCR
+        return ("rapidocr", RapidOCR())
+    except ImportError:
+        from rapidocr_onnxruntime import RapidOCR
+        return ("rapidocr-onnxruntime", RapidOCR())
 
 
 def get_ocr_capabilities(settings: Settings) -> dict:
@@ -86,12 +94,12 @@ def get_ocr_capabilities(settings: Settings) -> dict:
 
     if mode in ("auto", "rapidocr"):
         if _rapidocr_installed():
-            return {"available": True, "engine": "rapidocr-onnxruntime", "reason": None}
+            return {"available": True, "engine": "rapidocr", "reason": None}
         if mode == "rapidocr":
             return {
                 "available": False,
                 "engine": None,
-                "reason": "rapidocr-onnxruntime is not installed in this environment.",
+                "reason": "rapidocr is not installed in this environment.",
             }
 
     return {
@@ -126,20 +134,23 @@ def extract_text_from_image(image_path: Path, settings: Settings) -> OcrExtracti
                 extracted = pytesseract.image_to_string(rgb_img) or ""
             return OcrExtractionResult(available=True, engine="tesseract", text=extracted.strip())
 
-        if engine == "rapidocr-onnxruntime":
-            ocr = _get_rapidocr_instance()
-            result, _ = ocr(str(image_path))
+        if engine == "rapidocr":
+            engine_kind, ocr = _get_rapidocr_instance()
+            output = ocr(str(image_path))
             lines = []
-            if result:
-                for item in result:
-                    # RapidOCR returns tuples/lists where item[1] is the recognized text
+            # rapidocr v3 returns a RapidOCROutput object with `.txts`
+            if hasattr(output, "txts") and output.txts:
+                lines = [t.strip() for t in output.txts if isinstance(t, str) and t.strip()]
+            elif isinstance(output, tuple) and output[0]:
+                # Legacy rapidocr-onnxruntime returns (items, elapsed)
+                for item in output[0]:
                     if isinstance(item, (list, tuple)) and len(item) >= 2 and isinstance(item[1], str):
                         text_piece = item[1].strip()
                         if text_piece:
                             lines.append(text_piece)
             return OcrExtractionResult(
                 available=True,
-                engine="rapidocr-onnxruntime",
+                engine=engine_kind,
                 text="\n".join(lines).strip(),
             )
     except Exception:

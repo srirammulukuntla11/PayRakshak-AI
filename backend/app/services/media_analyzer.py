@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -59,33 +60,40 @@ def _resolve_model_dir(settings: Settings) -> Path:
     return backend_root / raw
 
 
+MIN_ONNX_BYTES = 50_000_000  # Official FP32 model.onnx is ~87.4 MB
+
+
 def _ensure_model_files(model_dir: Path, auto_download: bool) -> Path:
     """Ensure ONNX weights and config exist locally, downloading atomically if allowed."""
     model_path = model_dir / "model.onnx"
     config_path = model_dir / "config.json"
 
-    if model_path.exists() and config_path.exists():
+    if (
+        model_path.exists()
+        and model_path.stat().st_size >= MIN_ONNX_BYTES
+        and config_path.exists()
+    ):
         _verify_model_config(config_path)
         return model_path
 
     if not auto_download:
         raise MediaModelUnavailableError(
-            "Deepfake detection weights are not present locally and automatic download is disabled."
+            "Deepfake detection weights are missing or incomplete locally and automatic download is disabled."
         )
 
     model_dir.mkdir(parents=True, exist_ok=True)
     downloads = [
-        ("config.json", config_path),
-        ("preprocessor_config.json", model_dir / "preprocessor_config.json"),
-        ("LICENSE", model_dir / "LICENSE"),
-        ("onnx/model.onnx", model_path),
+        ("config.json", config_path, 100),
+        ("preprocessor_config.json", model_dir / "preprocessor_config.json", 50),
+        ("LICENSE", model_dir / "LICENSE", 50),
+        ("onnx/model.onnx", model_path, MIN_ONNX_BYTES),
     ]
 
-    try:
-        for remote_rel, local_target in downloads:
-            if local_target.exists() and local_target.stat().st_size > 0:
-                continue
-            tmp_target = local_target.with_suffix(local_target.suffix + ".part")
+    for remote_rel, local_target, min_size in downloads:
+        if local_target.exists() and local_target.stat().st_size >= min_size:
+            continue
+        tmp_target = local_target.with_suffix(local_target.suffix + ".part")
+        try:
             with httpx.stream(
                 "GET",
                 f"{HF_BASE_URL}/{remote_rel}",
@@ -96,11 +104,19 @@ def _ensure_model_files(model_dir: Path, auto_download: bool) -> Path:
                 with open(tmp_target, "wb") as handle:
                     for chunk in resp.iter_bytes(65536):
                         handle.write(chunk)
+            if tmp_target.stat().st_size < min_size:
+                raise MediaModelUnavailableError(
+                    f"Downloaded file '{local_target.name}' is smaller than expected."
+                )
             tmp_target.replace(local_target)
-    except Exception as exc:
-        raise MediaModelUnavailableError(
-            "Could not obtain the pretrained ONNX model weights from Hugging Face Hub."
-        ) from exc
+        except MediaModelUnavailableError:
+            tmp_target.unlink(missing_ok=True)
+            raise
+        except Exception as exc:
+            tmp_target.unlink(missing_ok=True)
+            raise MediaModelUnavailableError(
+                "Could not obtain the pretrained ONNX model weights from Hugging Face Hub."
+            ) from exc
 
     _verify_model_config(config_path)
     return model_path
@@ -144,7 +160,12 @@ def get_media_capabilities(settings: Settings) -> Dict[str, Any]:
         }
 
     model_dir = _resolve_model_dir(settings)
-    weights_cached = (model_dir / "model.onnx").exists() and (model_dir / "config.json").exists()
+    model_path = model_dir / "model.onnx"
+    weights_cached = (
+        model_path.exists()
+        and model_path.stat().st_size >= MIN_ONNX_BYTES
+        and (model_dir / "config.json").exists()
+    )
     available = weights_cached or settings.media_model_auto_download
     return {
         "available": available,
@@ -176,7 +197,7 @@ def _get_onnx_session(settings: Settings):
         model_path = _ensure_model_files(model_dir, settings.media_model_auto_download)
         try:
             sess_opts = ort.SessionOptions()
-            sess_opts.intra_op_num_threads = 4
+            sess_opts.intra_op_num_threads = min(4, max(1, os.cpu_count() or 2))
             session = ort.InferenceSession(
                 str(model_path),
                 sess_options=sess_opts,

@@ -3,10 +3,12 @@ services:
     name: payrakshak-ai-backend
     runtime: python
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt && python -m scripts.prefetch_media_model
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
       - key: APP_ENV
         value: production
       - key: FRONTEND_ORIGIN
@@ -21,3 +23,15 @@ services:
         value: "60"
       - key: OCR_ENGINE
         value: auto
+      - key: MEDIA_MODEL_ENABLED
+        value: "true"
+      - key: MEDIA_MODEL_DIR
+        value: .model_cache/community_forensics_vit
+      - key: MEDIA_MODEL_AUTO_DOWNLOAD
+        value: "true"
+      - key: MAX_MEDIA_IMAGE_MB
+        value: "10"
+      - key: MAX_MEDIA_VIDEO_MB
+        value: "25"
+      - key: MAX_VIDEO_FRAMES
+        value: "8"
