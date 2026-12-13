@@ -1,0 +1,42 @@
+# Python / Backend
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Frontend / Node
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+
+# Temporary & OS files
+tmp/
+temp/
+*.tmp
+*.log
+.DS_Store
+Thumbs.db
+
+# Cached ML model weights (downloaded on demand or during setup)
+backend/.model_cache/
+*.onnx
+*.safetensors

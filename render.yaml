@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: payrakshak-ai-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: MAX_TEXT_LENGTH
+        value: "10000"
+      - key: MAX_URL_LENGTH
+        value: "2048"
+      - key: MAX_UPLOAD_MB
+        value: "5"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"
+      - key: OCR_ENGINE
+        value: auto
